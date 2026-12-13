@@ -64,8 +64,8 @@ namespace JotunnModStub
             Instantiate(model, prefab.transform).name = "ground_model";
 
             // what you see on the player
-            AddToBone(prefab, model, "LeftFoot", new Vector3(0, 0, 0), new Vector3(0, -0.12f, 0));
-            AddToBone(prefab, model, "RightFoot", new Vector3(0, 0, 0), new Vector3(0.1f, -0.12f, 0));
+            AddToBone(prefab, model, "LeftFoot", new Vector3(0, 180, 0), new Vector3(0, -0.12f, 0));
+            AddToBone(prefab, model, "RightFoot", new Vector3(0, 180, 0), new Vector3(0.1f, -0.12f, 0));
             // remove Megingjord's carry weight bonus
             skis.ItemDrop.m_itemData.m_shared.m_equipStatusEffect = null;
 
@@ -86,8 +86,9 @@ namespace JotunnModStub
             holder.transform.SetParent(prefab.transform, false);
             holder.SetActive(false);
             Instantiate(model, holder.transform);
-            holder.AddComponent<SkiTilt>().Rotation = rotation;
-            holder.AddComponent<SkiTilt>().Position = position;
+            var tilt = holder.AddComponent<SkiTilt>();
+            tilt.Rotation = rotation;
+            tilt.Position = position;
         }
     }
     public class SkiTilt : MonoBehaviour
@@ -171,8 +172,17 @@ namespace JotunnModStub
         private const float PushForce = 4f;      // strength of W
         private const float PushMaxSpeed = 4f;   // W does nothing above this
         private static float speed;
+        private static float nextLog;
+
+        //gotta delete later
+        private static void DebugLog(string text)
+        {
+            if (Time.time < nextLog) return;
+            nextLog = Time.time + 0.5f; // twice a second
+            Jotunn.Logger.LogInfo(text);
+        }
+
         private static bool wasBlocked;
-        private static Vector3 wanted; // velocity we asked for last tick
 
         private static bool Prefix(Character __instance, float dt, Rigidbody ___m_body,
                            ref float ___m_maxAirAltitude, ZSyncAnimation ___m_zanim)
@@ -182,7 +192,7 @@ namespace JotunnModStub
             if (__instance.GetComponentInChildren<SkiTilt>() == null)
             {
                 speed = 0f;
-                wanted = Vector3.zero;
+                
                 return true; // normal walking
             }
             ___m_maxAirAltitude = __instance.transform.position.y;
@@ -195,24 +205,8 @@ namespace JotunnModStub
             __instance.transform.rotation = turned;
             ___m_body.rotation = turned;
 
-            // did something stop us since the last tick?
-            Vector3 v = ___m_body.linearVelocity;
-            Vector3 flatWanted = new Vector3(wanted.x, 0, wanted.z);
-            if (flatWanted.magnitude > 1f)
-            {
-                Vector3 flatActual = new Vector3(v.x, 0, v.z);
-                float ratio = Vector3.Dot(flatActual, flatWanted) / flatWanted.sqrMagnitude;
-                if (ratio < 0.7f)
-                {
-                    speed *= Mathf.Clamp01(ratio);
-                    wanted *= Mathf.Clamp01(ratio);
-                }
-            }
-
-            // in the air: keep momentum and let gravity work
 
             if (!__instance.IsOnGround()) return false;
-
             int mask = LayerMask.GetMask("Default", "static_solid",
                                          "Default_small", "piece", "terrain");
             Vector3 normal = Vector3.up;
@@ -238,7 +232,7 @@ namespace JotunnModStub
                     Mathf.Lerp(1f, 0.5f, player.GetSkillFactor(Skills.SkillType.Run));
                 player.UseStamina(drain * dt * Game.m_moveStaminaRate);
             }
-                speed = Mathf.MoveTowards(speed, PushMaxSpeed, PushForce * dt);
+                
             speed = Mathf.MoveTowards(speed, 0f, Friction * dt);
             if (SkiControls.Brake)
                 speed = Mathf.MoveTowards(speed, 0f, BrakeStrength * dt);

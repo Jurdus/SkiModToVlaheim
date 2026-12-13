@@ -1,14 +1,9 @@
-﻿# JotunnModStub
-Upon building for release, this README.md is copied into the `Package` folder for thunderstore packaging. Remember to also edit the manifest.json and supply your own mod icon.
+# Skis for Valheim
 
-## Installation (manual)
+A Valheim mod that adds skis.
 
+## Usage
 
-## Features
-
-
-## Changelog
-
-
-## Known issues
-You can find the github at:
+* Craft the skis at a workbench with `10 Fine Wood` and `2 Wolf Pelt`.
+* `A` and `D` for turning, `W` for pushing forward, `Space` for braking.
+* You take no fall damage while skis are equipped.
