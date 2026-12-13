@@ -45,7 +45,11 @@ namespace JotunnModStub
                 Name = "Skis",
                 Description = "A pair of skis.",
                 CraftingStation = "piece_workbench",
-                Requirements = new[] { new RequirementConfig("Wood", 10) }
+                Requirements = new[]
+                {
+                    new RequirementConfig("FineWood", 10),
+                    new RequirementConfig("WolfPelt", 2)
+                }
             };
             var skis = new CustomItem("Skis", "BeltStrength", config);
             var prefab = skis.ItemPrefab;
@@ -69,7 +73,8 @@ namespace JotunnModStub
             {
                 Rotation = RenderManager.IsometricRotation
             });
-            skis.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
+            if (icon != null)
+                skis.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
 
             ItemManager.Instance.AddItem(skis);
             PrefabManager.OnVanillaPrefabsAvailable -= AddSkis;
@@ -134,6 +139,7 @@ namespace JotunnModStub
     {
         public static float Turn; // -1 = A, 1 = D
         public static float Push; // 1 = W
+        public static bool Brake; // Space
 
         private static void Prefix(Player __instance, ref Vector3 movedir,
             ref bool jump, ref bool crouch, ref bool run, ref bool autoRun,
@@ -144,6 +150,7 @@ namespace JotunnModStub
 
             Turn = movedir.x;
             Push = movedir.z;
+            Brake = ZInput.GetButton("Jump");
             movedir = Vector3.zero;
             jump = crouch = run = autoRun = dodge = false;
             ___m_autoRun = false;
@@ -155,6 +162,7 @@ namespace JotunnModStub
     public static class SkiPhysics
     {
         // ADJUST THESE
+        private const float BrakeStrength = 10f; // speed lost per second
         private const float SpeedConstant = 8f;  
         private const float Friction = 1f;       // speed lost per second
         private const float MaxSpeed = 20f;
@@ -219,9 +227,21 @@ namespace JotunnModStub
             float steepness = Mathf.Clamp01(Vector3.Angle(Vector3.up, normal) / 60f);
 
             speed += facing * steepness * SpeedConstant * dt;
-            if (SkiControls.Push > 0f && speed < PushMaxSpeed)
+            Player player = (Player)__instance;
+
+            if (SkiControls.Push > 0f && speed < PushMaxSpeed && player.HaveStamina())
+            {
+                speed = Mathf.MoveTowards(speed, PushMaxSpeed, PushForce * dt);
+
+                // same base cost as sprinting, cheaper as your Run skill goes up
+                float drain = player.m_runStaminaDrain *
+                    Mathf.Lerp(1f, 0.5f, player.GetSkillFactor(Skills.SkillType.Run));
+                player.UseStamina(drain * dt * Game.m_moveStaminaRate);
+            }
                 speed = Mathf.MoveTowards(speed, PushMaxSpeed, PushForce * dt);
             speed = Mathf.MoveTowards(speed, 0f, Friction * dt);
+            if (SkiControls.Brake)
+                speed = Mathf.MoveTowards(speed, 0f, BrakeStrength * dt);
             speed = Mathf.Clamp(speed, -MaxSpeed, MaxSpeed);
             // look ahead for something solid at waist height
             Vector3 direction = forward * Mathf.Sign(speed);
